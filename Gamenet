@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>مدیریت گیم‌نت</title>
+  <style>
+    body{margin:0;font-family:tahoma;background:#0f1115;color:#fff}
+    header{background:#1b1e25;padding:12px;text-align:center;position:sticky;top:0}
+    h1{margin:0;font-size:20px;color:#4caf50}
+    .wrap{padding:12px}
+    .panel{background:#1e222b;border-radius:12px;padding:12px;margin-bottom:12px}
+    input,select,button{padding:8px;border-radius:8px;border:none;font-size:14px}
+    input,select{background:#111;color:#fff}
+    button{background:#4caf50;color:#fff;cursor:pointer}
+    .btn-danger{background:#e53935}
+    .btn-ghost{background:#333;color:#ccc}
+    .pc{margin-bottom:10px}
+    .timer{font-size:20px;margin:6px 0}
+    .price{font-size:18px;color:#ffd166}
+    .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  </style>
+</head>
+<body>
+  <header><h1>⏱ مدیریت گیم‌نت</h1></header>
+
+  <div class="wrap">
+    <!-- تنظیم نرخ پایه -->
+    <div class="panel">
+      <label>💰 نرخ پایه (تومان/ساعت)</label>
+      <input type="number" id="baseRate" value="10000">
+      <label>⭐ اضافه VIP</label>
+      <input type="number" id="vipExtra" value="5000">
+      <button id="saveSettings">ذخیره تنظیمات</button>
+    </div>
+
+    <!-- افزودن سیستم -->
+    <div class="panel">
+      <label>➕ افزودن سیستم</label>
+      <select id="newCategory">
+        <option value="1">دسته 1</option>
+        <option value="2">دسته 2</option>
+        <option value="3">دسته 3</option>
+        <option value="4">دسته 4</option>
+      </select>
+      <label><input type="checkbox" id="newVIP"> VIP</label>
+      <button id="addPcBtn">افزودن</button>
+    </div>
+
+    <!-- لیست سیستم‌ها -->
+    <div id="pcs"></div>
+  </div>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const pcsEl = $("#pcs");
+    const timers = {};
+    const intervals = {};
+    let nextId = 1;
+
+    const faMoney = n => Math.round(n).toLocaleString('fa-IR');
+    const pad = n => String(n).padStart(2,'0');
+
+    function getRates(){
+      return {
+        baseRate:+$("#baseRate").value || 0,
+        vipExtra:+$("#vipExtra").value || 0
+      };
+    }
+
+    function persistSettings(){
+      localStorage.setItem("settings", JSON.stringify(getRates()));
+      alert("تنظیمات ذخیره شد ✅");
+    }
+    function loadSettings(){
+      const s = JSON.parse(localStorage.getItem("settings")||"{}");
+      if(s.baseRate) $("#baseRate").value = s.baseRate;
+      if(s.vipExtra) $("#vipExtra").value = s.vipExtra;
+    }
+
+    function createPC({category=1,isVIP=false}={}){
+      const id = nextId++;
+      const card = document.createElement("div");
+      card.className = "panel pc";
+      card.id = `pc-${id}`;
+      card.innerHTML = `
+        <h3>💻 سیستم ${id} (${isVIP?"VIP ":""}دسته ${category})</h3>
+        <div class="timer" id="timer${id}">00:00:00</div>
+        <div class="price" id="price${id}">💵 0 تومان</div>
+        <div class="row">
+          <button onclick="startTimer(${id},${category},${isVIP})">شروع</button>
+          <button class="btn-danger" onclick="stopTimer(${id},${category},${isVIP})">پایان</button>
+          <button class="btn-ghost" onclick="resetTimer(${id})">ریست</button>
+        </div>
+      `;
+      pcsEl.appendChild(card);
+    }
+
+    window.startTimer=function(id,cat,isVIP){
+      timers[id]={start:Date.now(),cat,isVIP};
+      clearInterval(intervals[id]);
+      intervals[id]=setInterval(()=>updateTimer(id),1000);
+    }
+    function updateTimer(id){
+      const t=timers[id]; if(!t) return;
+      const diff=Math.floor((Date.now()-t.start)/1000);
+      const h=pad(Math.floor(diff/3600));
+      const m=pad(Math.floor((diff%3600)/60));
+      const s=pad(diff%60);
+      $("#timer"+id).textContent=`${h}:${m}:${s}`;
+    }
+    window.stopTimer=function(id,cat,isVIP){
+      const t=timers[id]; if(!t) return;
+      clearInterval(intervals[id]);
+      const diffSec=(Date.now()-t.start)/1000;
+      const minutes=diffSec/60;
+
+      const {baseRate,vipExtra}=getRates();
+      let rate=baseRate*cat; // دسته ضربدر پایه
+      let cost=(rate/60)*minutes;
+      if(isVIP) cost+=vipExtra;
+
+      $("#price"+id).textContent="💵 "+faMoney(cost)+" تومان";
+    }
+    window.resetTimer=function(id){
+      clearInterval(intervals[id]); delete timers[id];
+      $("#timer"+id).textContent="00:00:00";
+      $("#price"+id).textContent="💵 0 تومان";
+    }
+
+    // رویدادها
+    $("#saveSettings").addEventListener("click",persistSettings);
+    $("#addPcBtn").addEventListener("click",()=>{
+      const category=+$("#newCategory").value;
+      const isVIP=$("#newVIP").checked;
+      createPC({category,isVIP});
+    });
+
+    loadSettings();
+  </script>
+</body>
+</html>
